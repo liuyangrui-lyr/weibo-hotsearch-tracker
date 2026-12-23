@@ -7,6 +7,8 @@ config/cookie.*.txt
 config/proxies.txt
 *.cookie
 *cookie*.txt
+_cdp_cookies.json
+scripts/maintenance/_cdp_cookies.json
 !config/cookie.example.txt
 
 # ============================================================

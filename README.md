@@ -26,6 +26,7 @@
 - [十一、常见问题](#十一常见问题)
 - [十二、注意事项](#十二注意事项)
 - [十三、风控熔断与退出码](#十三风控熔断与退出码)
+- [十四、多人数据合并与补采](#十四多人数据合并与补采)
 
 ---
 
@@ -211,6 +212,7 @@ weibo-hotsearch-tracker/
 │   ├── proxies.example.txt          # 代理模板
 │   └── domain_keywords.txt          # 领域补充词表（可选）
 ├── scripts/
+│   ├── README.md                    # 脚本分类索引与运行顺序
 │   ├── multi_board_tracker.py       # ★ 六榜 30 分钟采集主体
 │   ├── export_boards.py             # ★ 导出事件表 / 热度明细 / 评论表 + 图表
 │   ├── export_heat_matrix.py        # 热度变化宽表（话题 × 采样时刻）+ 上榜后分钟对齐
@@ -230,7 +232,12 @@ weibo-hotsearch-tracker/
 │   ├── selftest_guardrails.py       # ★ 护栏离线自检（假 HTTP 响应，不联网）
 │   ├── login_then_crawl.py          # 一条龙：开浏览器 → 登录 → 导 Cookie → 采集
 │   ├── decrypt_profile_cookies.py   # 从浏览器 profile 解密 Cookie
-│   └── probe_weibo.py               # 连通性体检（只发 2 次请求）
+│   ├── probe_weibo.py               # 连通性体检（只发 2 次请求）
+│   ├── merge_teams.py               # ★ 多人 multi_boards.db 合并去重
+│   ├── backfill_posts_html.py       # ★ 搜索页 HTML 补采正文与配图
+│   ├── backfill_posts.py            # 早期 JSON API 补采版（已被登录墙拦截，仅留存）
+│   ├── grab_browser_cookie.py       # 从已登录浏览器导出 Cookie
+│   └── maintenance/                 # 一次性本地图片/Cookie 维护脚本（见该目录 README）
 ├── 试水一轮.bat                      # Windows 一键试跑（约 15 分钟，先验证不撞风控）
 ├── 开始采集.bat                      # Windows 一键长跑
 ├── 开始采集-实时日志版.bat            # 同上，控制台实时打印日志
@@ -602,6 +609,25 @@ A：包名与导入名不同——**包名是 `html-for-docx`，导入名才是 
 明确的 `{"ok":-100,"url":"...login.php..."}`（HTTP 200、90 字节），
 会被判为**登录墙**、以退出码 `6` 在第一时间停住，通常轮不到"连续两轮全空"。
 保留它的意义在于兜住另一类情况：**Cookie 有效、但接口行为变了**。
+
+---
+
+## 十四、多人数据合并与补采
+
+多人协作时，每位成员各自运行本仓库产出 `data/multi_boards.db`。合并脚本会统一榜单编号、
+按 `md5(标准board_id:事件名)[:16]` 重算话题 ID，并以 `(topic_id, sample_ts)`、评论原生 ID 去重：
+
+```bash
+# 将所有成员的 multi_boards.db 放进一个干净目录（不要混入已合并的库）
+python scripts/merge_teams.py <成员db目录> 合并库.db
+```
+
+合并后事件表序号会重排，配图需按「旧序号 → 新序号」映射改名为 `新序号-k.jpg`，
+同一事件的多来源配图张号顺延、不覆盖，最后运行 `fill_pic_column.py` 回填图片列。
+若部分话题缺少正文或配图，可用 `scripts/backfill_posts_html.py` 通过搜索页 HTML 补采
+（JSON 搜索接口有登录墙，已弃用 `backfill_posts.py`）。
+
+各脚本的详细分类与用途见 [scripts/README.md](scripts/README.md)。
 
 ---
 
